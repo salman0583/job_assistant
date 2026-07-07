@@ -1,0 +1,33 @@
+{% load humanize %}
+<!DOCTYPE html>
+<html>
+<head><meta charset="utf-8"><title>Your Job Matches</title></head>
+<body style="font-family: Arial, sans-serif; background:#f4f6f8; margin:0; padding:24px;">
+  <table width="100%" cellpadding="0" cellspacing="0" style="max-width:600px; margin:auto; background:#fff; border-radius:8px; overflow:hidden;">
+    <tr>
+      <td style="background:#1a73e8; padding:24px; color:#fff;">
+        <h2 style="margin:0;">Good {{ "morning" }}, {{ user.full_name|default:user.email }} 👋</h2>
+        <p style="margin:4px 0 0;">Today we found {{ job_count }} new job{{ job_count|pluralize }} matching your preferences.</p>
+      </td>
+    </tr>
+    {% for job in jobs %}
+    <tr>
+      <td style="padding:16px 24px; border-bottom:1px solid #eee;">
+        <h3 style="margin:0 0 4px;">{{ job.title }}</h3>
+        <p style="margin:0; color:#555;">{{ job.company.name|default:"Unknown Company" }} · {{ job.location|default:"Remote" }}</p>
+        {% if job.salary_min %}<p style="margin:4px 0; color:#2e7d32;">{{ job.salary_currency }} {{ job.salary_min|intcomma }}{% if job.salary_max %} - {{ job.salary_max|intcomma }}{% endif %}</p>{% endif %}
+        <a href="{{ job.source_url }}" style="display:inline-block; margin-top:8px; padding:8px 16px; background:#1a73e8; color:#fff; text-decoration:none; border-radius:4px;">Apply Now</a>
+      </td>
+    </tr>
+    {% empty %}
+    <tr><td style="padding:24px;">No new matches today — check back tomorrow!</td></tr>
+    {% endfor %}
+    <tr>
+      <td style="padding:16px 24px; font-size:12px; color:#999; text-align:center;">
+        You're receiving this because you subscribed to job alerts.
+        <a href="{{ unsubscribe_url }}">Unsubscribe</a>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>

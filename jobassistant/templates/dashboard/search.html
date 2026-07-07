@@ -1,0 +1,142 @@
+{% extends "dashboard/base.html" %}
+{% block title %}Search — Job Search Assistant{% endblock %}
+{% block content %}
+
+<h1 class="page-title">Search jobs</h1>
+<p class="page-sub">Filter across every source you've connected.</p>
+
+<div style="display:grid; grid-template-columns:260px 1fr; gap:20px; align-items:start;">
+  <form id="filterForm" class="card" style="position:sticky; top:88px;">
+    <label class="field-label" for="f-search">Keyword</label>
+    <input id="f-search" name="search" placeholder="e.g. Django developer" style="margin-bottom:16px;">
+
+    <label class="field-label" for="f-location">Location</label>
+    <input id="f-location" name="location" placeholder="City or country" style="margin-bottom:16px;">
+
+    <label class="field-label" for="f-work-mode">Work mode</label>
+    <select id="f-work-mode" name="work_mode" style="margin-bottom:16px;">
+      <option value="">Any</option>
+      <option value="remote">Remote</option>
+      <option value="hybrid">Hybrid</option>
+      <option value="onsite">Work from office</option>
+    </select>
+
+    <label class="field-label" for="f-salary">Minimum salary</label>
+    <input id="f-salary" name="salary_min" type="number" placeholder="e.g. 60000" style="margin-bottom:16px;">
+
+    <label class="field-label" for="f-experience">Max experience required (yrs)</label>
+    <input id="f-experience" name="experience_max" type="number" placeholder="e.g. 5" style="margin-bottom:16px;">
+
+    <label class="field-label" for="f-posted">Posted after</label>
+    <input id="f-posted" name="posted_after" type="date" style="margin-bottom:16px;">
+
+    <label class="field-label" for="f-source">Job source</label>
+    <select id="f-source" name="source__slug" style="margin-bottom:16px;">
+      <option value="">Any</option>
+      <option value="remotive">Remotive</option>
+      <option value="remoteok">Remote OK</option>
+      <option value="arbeitnow">Arbeitnow</option>
+      <option value="greenhouse">Greenhouse</option>
+      <option value="lever">Lever</option>
+      <option value="adzuna">Adzuna</option>
+      <option value="jooble">Jooble</option>
+      <option value="rss_feeds">RSS Feeds</option>
+      <option value="user_import">Imported by me</option>
+    </select>
+
+    <label class="field-label" for="f-ordering">Sort by</label>
+    <select id="f-ordering" name="ordering" style="margin-bottom:20px;">
+      <option value="-posted_at">Newest first</option>
+      <option value="-salary_min">Salary: high to low</option>
+      <option value="posted_at">Oldest first</option>
+    </select>
+
+    <button type="submit" class="btn btn-primary" style="width:100%;">Apply filters</button>
+  </form>
+
+  <div>
+    <div id="resultMeta" style="color:var(--muted); font-size:13px; margin-bottom:12px;">Loading…</div>
+    <div id="results"></div>
+    <div id="pager" style="display:flex; gap:8px; justify-content:center; margin-top:20px;"></div>
+  </div>
+</div>
+
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+  let currentUrl = '/api/v1/jobs/search/';
+
+  function buildQuery(params) {
+    const usp = new URLSearchParams();
+    for (const [k, v] of Object.entries(params)) if (v) usp.append(k, v);
+    return usp.toString();
+  }
+
+  function renderResults(data) {
+    const results = document.getElementById('results');
+    const meta = document.getElementById('resultMeta');
+    meta.textContent = `${data.count} job${data.count === 1 ? '' : 's'} found`;
+
+    if (!data.results.length) {
+      results.innerHTML = `<div class="card" style="color:var(--muted);">No jobs match these filters yet. Try widening your search.</div>`;
+    } else {
+      results.innerHTML = data.results.map(job => `
+        <div class="card" style="margin-bottom:12px; display:flex; gap:14px; align-items:flex-start;">
+          <div style="flex:1; min-width:0;">
+            <div style="font-weight:700; font-size:15px;">${job.title}</div>
+            <div style="color:var(--muted); font-size:13px; margin:4px 0 8px;">
+              ${job.company ? job.company.name : 'Unknown company'} · ${job.location ? (job.location.is_remote ? 'Remote' : job.location.city + ', ' + job.location.country) : 'Remote'} · ${job.source_name}
+            </div>
+            ${job.salary_min ? `<div class="mono" style="font-size:12px; color:var(--success); margin-bottom:8px;">${job.salary_currency} ${Math.round(job.salary_min).toLocaleString()}${job.salary_max ? ' – ' + Math.round(job.salary_max).toLocaleString() : ''}</div>` : ''}
+            <div style="display:flex; gap:6px; flex-wrap:wrap;">
+              ${(job.skills || []).slice(0, 6).map(s => `<span class="pill pill-applied">${s}</span>`).join('')}
+            </div>
+          </div>
+          <div style="display:flex; flex-direction:column; gap:8px; align-items:flex-end;">
+            <a href="${job.source_url}" target="_blank" class="btn btn-primary btn-sm">Apply</a>
+            <button class="btn btn-ghost btn-sm" onclick="saveJob(${job.id}, this)">Save</button>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    const pager = document.getElementById('pager');
+    pager.innerHTML = '';
+    if (data.previous) {
+      const b = document.createElement('button');
+      b.className = 'btn btn-ghost btn-sm'; b.textContent = '← Previous';
+      b.onclick = () => fetchPage(data.previous);
+      pager.appendChild(b);
+    }
+    if (data.next) {
+      const b = document.createElement('button');
+      b.className = 'btn btn-ghost btn-sm'; b.textContent = 'Next →';
+      b.onclick = () => fetchPage(data.next);
+      pager.appendChild(b);
+    }
+  }
+
+  function fetchPage(url) {
+    document.getElementById('resultMeta').textContent = 'Loading…';
+    apiFetch(url).then(r => r.json()).then(renderResults).catch(() => {
+      document.getElementById('resultMeta').textContent = 'Could not load results.';
+    });
+  }
+
+  function saveJob(jobId, btn) {
+    btn.textContent = 'Saving…'; btn.disabled = true;
+    apiFetch('/api/v1/saved-jobs/', { method: 'POST', body: JSON.stringify({ job: jobId }) })
+      .then(r => { if (r.ok) { btn.textContent = 'Saved ✓'; } else { btn.textContent = 'Save'; btn.disabled = false; } });
+  }
+
+  document.getElementById('filterForm').addEventListener('submit', function (e) {
+    e.preventDefault();
+    const params = Object.fromEntries(new FormData(e.target).entries());
+    const qs = buildQuery(params);
+    fetchPage('/api/v1/jobs/search/' + (qs ? '?' + qs : ''));
+  });
+
+  fetchPage(currentUrl);
+</script>
+{% endblock %}

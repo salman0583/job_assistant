@@ -1,0 +1,58 @@
+{% extends "dashboard/base.html" %}
+{% block title %}Connector Health — Job Search Assistant{% endblock %}
+{% block content %}
+
+<h1 class="page-title">Connector health</h1>
+<p class="page-sub">Live status of every job source — a failing connector never stops the others.</p>
+
+<div id="connectorList" class="card" style="padding:0; overflow:hidden;">
+  <table style="width:100%; border-collapse:collapse; font-size:13px;">
+    <thead>
+      <tr style="text-align:left; color:var(--muted); font-size:11px; text-transform:uppercase; letter-spacing:0.04em; background:var(--paper);">
+        <th style="padding:12px 16px;">Source</th>
+        <th>Type</th>
+        <th>Status</th>
+        <th>Last success</th>
+        <th>Last failure reason</th>
+        <th>Avg response</th>
+      </tr>
+    </thead>
+    <tbody id="connectorRows">
+      <tr><td colspan="6" style="padding:16px; color:var(--muted);">Loading…</td></tr>
+    </tbody>
+  </table>
+</div>
+
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+  function statusPill(status) {
+    const map = { online: 'pill-offer', degraded: 'pill-interview', offline: 'pill-rejected', unknown: 'pill-applied' };
+    return `<span class="pill ${map[status] || 'pill-applied'}">${status}</span>`;
+  }
+
+  function loadConnectors() {
+    apiFetch('/api/v1/connectors/health/').then(r => r.json()).then(rows => {
+      const tbody = document.getElementById('connectorRows');
+      if (!rows.length) {
+        tbody.innerHTML = `<tr><td colspan="6" style="padding:16px; color:var(--muted);">No connectors registered yet — run the scheduler once.</td></tr>`;
+        return;
+      }
+      tbody.innerHTML = rows.map(r => `
+        <tr style="border-top:1px solid var(--line);">
+          <td style="padding:10px 16px; font-weight:600;">${r.name}${r.is_enabled ? '' : ' <span style=\"color:var(--muted);font-weight:400;\">(disabled)</span>'}</td>
+          <td style="color:var(--muted);">${r.source_type.replace('_', ' ')}</td>
+          <td>${statusPill(r.health_status)}</td>
+          <td style="color:var(--muted);">${r.last_success_at ? new Date(r.last_success_at).toLocaleString() : '—'}</td>
+          <td style="color:var(--muted); max-width:280px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;" title="${r.last_failure_reason || ''}">${r.last_failure_reason || '—'}</td>
+          <td class="mono" style="color:var(--muted);">${r.avg_response_time_ms ? r.avg_response_time_ms + ' ms' : '—'}</td>
+        </tr>
+      `).join('');
+    });
+  }
+
+  loadConnectors();
+  setInterval(loadConnectors, 30000);
+</script>
+{% endblock %}

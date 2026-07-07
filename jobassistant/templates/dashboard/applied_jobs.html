@@ -1,0 +1,89 @@
+{% extends "dashboard/base.html" %}
+{% block title %}Applications — Job Search Assistant{% endblock %}
+{% block extra_head %}
+<style>
+  .kanban { display:grid; grid-template-columns:repeat(6,1fr); gap:12px; align-items:start; }
+  .kcol { background:var(--card); border:1px solid var(--line); border-radius:var(--radius); min-height:200px; }
+  .kcol-head { padding:12px 14px; border-bottom:1px solid var(--line); font-weight:700; font-size:12px; text-transform:uppercase; letter-spacing:0.04em; color:var(--muted); display:flex; justify-content:space-between; }
+  .kcol-body { padding:10px; display:flex; flex-direction:column; gap:8px; min-height:120px; }
+  .kcard { background:var(--paper); border:1px solid var(--line); border-radius:8px; padding:10px; cursor:grab; font-size:12px; }
+  .kcard.dragging { opacity:0.4; }
+  .kcol-body.drop-target { background: var(--amber-dim); }
+  .kcard-title { font-weight:700; margin-bottom:3px; }
+  .kcard-meta { color:var(--muted); }
+</style>
+{% endblock %}
+{% block content %}
+
+<h1 class="page-title">Applications</h1>
+<p class="page-sub">Drag a card to update its status.</p>
+
+<div class="kanban" id="kanban">
+  <div class="kcol" data-status="applied"><div class="kcol-head">Applied <span class="mono" id="count-applied">0</span></div><div class="kcol-body" data-status="applied"></div></div>
+  <div class="kcol" data-status="interview"><div class="kcol-head">Interview <span class="mono" id="count-interview">0</span></div><div class="kcol-body" data-status="interview"></div></div>
+  <div class="kcol" data-status="offer"><div class="kcol-head">Offer <span class="mono" id="count-offer">0</span></div><div class="kcol-body" data-status="offer"></div></div>
+  <div class="kcol" data-status="accepted"><div class="kcol-head">Accepted <span class="mono" id="count-accepted">0</span></div><div class="kcol-body" data-status="accepted"></div></div>
+  <div class="kcol" data-status="joined"><div class="kcol-head">Joined <span class="mono" id="count-joined">0</span></div><div class="kcol-body" data-status="joined"></div></div>
+  <div class="kcol" data-status="rejected"><div class="kcol-head">Rejected <span class="mono" id="count-rejected">0</span></div><div class="kcol-body" data-status="rejected"></div></div>
+</div>
+
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+  let applications = [];
+
+  function loadApplications() {
+    apiFetch('/api/v1/applied-jobs/').then(r => r.json()).then(data => {
+      applications = data.results || data;
+      renderBoard();
+    });
+  }
+
+  function renderBoard() {
+    document.querySelectorAll('.kcol-body').forEach(col => col.innerHTML = '');
+    const counts = {};
+    applications.forEach(app => {
+      counts[app.status] = (counts[app.status] || 0) + 1;
+      const col = document.querySelector(`.kcol-body[data-status="${app.status}"]`);
+      if (!col) return;
+      const card = document.createElement('div');
+      card.className = 'kcard';
+      card.draggable = true;
+      card.dataset.id = app.id;
+      card.innerHTML = `
+        <div class="kcard-title">${app.job_detail.title}</div>
+        <div class="kcard-meta">${app.job_detail.company ? app.job_detail.company.name : 'Unknown'}</div>
+      `;
+      card.addEventListener('dragstart', e => {
+        e.dataTransfer.setData('text/plain', app.id);
+        card.classList.add('dragging');
+      });
+      card.addEventListener('dragend', () => card.classList.remove('dragging'));
+      col.appendChild(card);
+    });
+    ['applied', 'interview', 'offer', 'accepted', 'joined', 'rejected'].forEach(s => {
+      document.getElementById(`count-${s}`).textContent = counts[s] || 0;
+    });
+  }
+
+  document.querySelectorAll('.kcol-body').forEach(col => {
+    col.addEventListener('dragover', e => { e.preventDefault(); col.classList.add('drop-target'); });
+    col.addEventListener('dragleave', () => col.classList.remove('drop-target'));
+    col.addEventListener('drop', e => {
+      e.preventDefault();
+      col.classList.remove('drop-target');
+      const id = e.dataTransfer.getData('text/plain');
+      const newStatus = col.dataset.status;
+      const app = applications.find(a => String(a.id) === id);
+      if (app && app.status !== newStatus) {
+        app.status = newStatus;
+        renderBoard();
+        apiFetch(`/api/v1/applied-jobs/${id}/`, { method: 'PATCH', body: JSON.stringify({ status: newStatus }) });
+      }
+    });
+  });
+
+  loadApplications();
+</script>
+{% endblock %}

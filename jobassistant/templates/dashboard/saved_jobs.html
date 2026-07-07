@@ -1,0 +1,61 @@
+{% extends "dashboard/base.html" %}
+{% block title %}Saved Jobs — Job Search Assistant{% endblock %}
+{% block content %}
+
+<h1 class="page-title">Saved jobs</h1>
+<p class="page-sub">Bookmarks with your own notes and tags — nothing here is shared with anyone else.</p>
+
+<div id="savedList"></div>
+
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+  function loadSaved() {
+    apiFetch('/api/v1/saved-jobs/').then(r => r.json()).then(data => {
+      const el = document.getElementById('savedList');
+      const items = data.results || data;
+      if (!items.length) {
+        el.innerHTML = `<div class="card" style="color:var(--muted);">Nothing saved yet. Bookmark jobs from the Search page.</div>`;
+        return;
+      }
+      el.innerHTML = items.map(item => savedCard(item)).join('');
+    });
+  }
+
+  function savedCard(item) {
+    const job = item.job_detail;
+    const tags = (item.tags || []).join(', ');
+    return `
+      <div class="card" style="margin-bottom:14px;" data-saved-id="${item.id}">
+        <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:12px;">
+          <div style="flex:1; min-width:0;">
+            <div style="font-weight:700; font-size:15px;">${job.title}</div>
+            <div style="color:var(--muted); font-size:13px; margin:4px 0 12px;">
+              ${job.company ? job.company.name : 'Unknown'} · ${job.location ? (job.location.is_remote ? 'Remote' : job.location.city) : 'Remote'}
+              · saved ${new Date(item.saved_at).toLocaleDateString()}
+            </div>
+          </div>
+          <div style="display:flex; gap:8px;">
+            <a href="${job.source_url}" target="_blank" class="btn btn-primary btn-sm">Apply</a>
+            <button class="btn btn-ghost btn-sm" onclick="removeSaved(${item.id})">Remove</button>
+          </div>
+        </div>
+        <label class="field-label">Notes</label>
+        <textarea rows="2" style="margin-bottom:10px;" onblur="updateSaved(${item.id}, 'notes', this.value)">${item.notes || ''}</textarea>
+        <label class="field-label">Tags (comma separated)</label>
+        <input value="${tags}" onblur="updateSaved(${item.id}, 'tags', this.value.split(',').map(t => t.trim()).filter(Boolean))">
+      </div>`;
+  }
+
+  function updateSaved(id, field, value) {
+    apiFetch(`/api/v1/saved-jobs/${id}/`, { method: 'PATCH', body: JSON.stringify({ [field]: value }) });
+  }
+
+  function removeSaved(id) {
+    apiFetch(`/api/v1/saved-jobs/${id}/`, { method: 'DELETE' }).then(() => loadSaved());
+  }
+
+  loadSaved();
+</script>
+{% endblock %}

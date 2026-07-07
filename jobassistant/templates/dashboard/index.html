@@ -1,0 +1,128 @@
+{% extends "dashboard/base.html" %}
+{% block title %}Dashboard — Job Search Assistant{% endblock %}
+{% block content %}
+
+<h1 class="page-title">Welcome back, {{ request.user.full_name|default:request.user.email }}</h1>
+<p class="page-sub">Here's where your search stands today.</p>
+
+<div style="display:grid; grid-template-columns:repeat(4,1fr); gap:16px; margin-bottom:28px;">
+  <div class="card">
+    <div class="mono" style="font-size:28px; font-weight:700;">{{ stats.total_matches }}</div>
+    <div style="color:var(--muted); font-size:13px; margin-top:4px;">Matched jobs</div>
+  </div>
+  <div class="card">
+    <div class="mono" style="font-size:28px; font-weight:700;">{{ stats.total_applied }}</div>
+    <div style="color:var(--muted); font-size:13px; margin-top:4px;">Applications sent</div>
+  </div>
+  <div class="card">
+    <div class="mono" style="font-size:28px; font-weight:700;">{{ stats.total_saved }}</div>
+    <div style="color:var(--muted); font-size:13px; margin-top:4px;">Saved jobs</div>
+  </div>
+  <div class="card">
+    <div class="mono" style="font-size:28px; font-weight:700;">{{ stats.total_searches }}</div>
+    <div style="color:var(--muted); font-size:13px; margin-top:4px;">Searches run</div>
+  </div>
+</div>
+
+<div style="display:grid; grid-template-columns:1.3fr 1fr; gap:16px; margin-bottom:28px;">
+  <div class="card">
+    <div style="font-weight:700; margin-bottom:12px;">Search activity — last 14 days</div>
+    <canvas id="trendChart" height="90"></canvas>
+    {{ search_trend_json|json_script:"trend-data" }}
+  </div>
+  <div class="card">
+    <div style="font-weight:700; margin-bottom:12px;">Application pipeline</div>
+    <canvas id="funnelChart" height="90"></canvas>
+    {{ funnel_json|json_script:"funnel-data" }}
+  </div>
+</div>
+
+<div style="display:grid; grid-template-columns:1fr 1fr; gap:16px;">
+  <div class="card">
+    <div style="font-weight:700; margin-bottom:14px;">Top matches</div>
+    {% for m in matched_jobs %}
+    <div style="display:flex; align-items:center; gap:12px; padding:10px 0; {% if not forloop.last %}border-bottom:1px solid var(--line);{% endif %}">
+      <div data-match-score="{{ m.score }}"></div>
+      <div style="flex:1; min-width:0;">
+        <div style="font-weight:600; font-size:13px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">{{ m.job.title }}</div>
+        <div style="color:var(--muted); font-size:12px;">{{ m.job.company.name|default:"—" }} · {{ m.job.location|default:"Remote" }}</div>
+      </div>
+      <a href="{{ m.job.source_url }}" target="_blank" class="btn btn-ghost btn-sm">View</a>
+    </div>
+    {% empty %}
+    <p style="color:var(--muted); font-size:13px;">No matches yet — set your preferences and check back after the next collection run.</p>
+    {% endfor %}
+  </div>
+
+  <div class="card">
+    <div style="font-weight:700; margin-bottom:14px;">Recent email digests</div>
+    {% for log in recent_emails %}
+    <div style="display:flex; align-items:center; justify-content:space-between; padding:10px 0; {% if not forloop.last %}border-bottom:1px solid var(--line);{% endif %}">
+      <div>
+        <div style="font-weight:600; font-size:13px;">{{ log.subject }}</div>
+        <div style="color:var(--muted); font-size:12px;">{{ log.created_at|date:"M j, g:i A" }} · {{ log.job_count }} jobs</div>
+      </div>
+      <span class="pill {% if log.status == 'sent' %}pill-offer{% elif log.status == 'failed' %}pill-rejected{% else %}pill-applied{% endif %}">{{ log.status }}</span>
+    </div>
+    {% empty %}
+    <p style="color:var(--muted); font-size:13px;">No emails sent yet.</p>
+    {% endfor %}
+  </div>
+</div>
+
+<div style="margin-top:16px;" class="card">
+  <div style="font-weight:700; margin-bottom:14px;">Latest jobs collected</div>
+  <table style="width:100%; border-collapse:collapse; font-size:13px;">
+    <thead>
+      <tr style="text-align:left; color:var(--muted); font-size:11px; text-transform:uppercase; letter-spacing:0.04em;">
+        <th style="padding:0 0 10px;">Title</th><th>Company</th><th>Location</th><th></th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for job in latest_jobs %}
+      <tr style="border-top:1px solid var(--line);">
+        <td style="padding:10px 0; font-weight:600;">{{ job.title }}</td>
+        <td style="color:var(--muted);">{{ job.company.name|default:"—" }}</td>
+        <td style="color:var(--muted);">{{ job.location|default:"Remote" }}</td>
+        <td style="text-align:right;"><a href="{{ job.source_url }}" target="_blank" class="btn btn-primary btn-sm">Apply</a></td>
+      </tr>
+      {% empty %}
+      <tr><td colspan="4" style="color:var(--muted); padding:10px 0;">No jobs collected yet — the scheduler runs hourly.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+  const trendData = JSON.parse(document.getElementById('trend-data').textContent);
+  const funnelData = JSON.parse(document.getElementById('funnel-data').textContent);
+
+  new Chart(document.getElementById('trendChart'), {
+    type: 'line',
+    data: {
+      labels: trendData.labels && trendData.labels.length ? trendData.labels : ['No activity yet'],
+      datasets: [{
+        data: trendData.data && trendData.data.length ? trendData.data : [0],
+        borderColor: '#E2963A', backgroundColor: 'rgba(226,150,58,0.12)', fill: true, tension: 0.35, pointRadius: 2,
+      }]
+    },
+    options: { plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true, ticks: { precision: 0 } } } }
+  });
+
+  new Chart(document.getElementById('funnelChart'), {
+    type: 'bar',
+    data: {
+      labels: funnelData.labels,
+      datasets: [{
+        data: funnelData.data,
+        backgroundColor: ['#3B6FA6', '#E2963A', '#2F9E44', '#2F9E44', '#2F9E44', '#B42318'],
+        borderRadius: 4,
+      }]
+    },
+    options: { plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true, ticks: { precision: 0 } } } }
+  });
+</script>
+{% endblock %}

@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block title %}Job Search Assistant{% endblock %}</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+<style>
+  :root {
+    --ink: #12213B;
+    --ink-soft: #3A4A6B;
+    --paper: #F6F5F1;
+    --amber: #E2963A;
+    --amber-dim: #F2D9B8;
+    --card: #FFFFFF;
+    --line: #E4E1D8;
+    --muted: #6B7280;
+    --success: #2F9E44;
+    --success-dim: #DCF0DF;
+    --danger: #B42318;
+    --danger-dim: #FBE4E1;
+    --info: #3B6FA6;
+    --info-dim: #DCE8F3;
+    --radius: 12px;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--paper); color: var(--ink);
+    font-family: 'Manrope', -apple-system, sans-serif; font-size: 14px;
+    -webkit-font-smoothing: antialiased;
+  }
+  .mono { font-family: 'JetBrains Mono', monospace; }
+  a { color: inherit; }
+
+  /* --- Top nav --- */
+  .topnav {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 16px 32px; border-bottom: 1px solid var(--line); background: var(--card);
+    position: sticky; top: 0; z-index: 10;
+  }
+  .brand { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 14px; letter-spacing: -0.01em; }
+  .brand-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--amber); flex-shrink:0; }
+  .navlinks { display: flex; gap: 4px; }
+  .navlinks a {
+    text-decoration: none; padding: 8px 14px; border-radius: 8px; font-size: 13px; font-weight: 600; color: var(--muted);
+  }
+  .navlinks a.active, .navlinks a:hover { background: var(--paper); color: var(--ink); }
+  .navuser { display:flex; align-items:center; gap:14px; font-size: 13px; color: var(--muted); }
+  .navuser a.signout { color: var(--danger); text-decoration: none; font-weight: 600; }
+
+  .shell { max-width: 1180px; margin: 0 auto; padding: 32px; }
+
+  h1.page-title { font-size: 24px; font-weight: 800; letter-spacing: -0.02em; margin: 0 0 4px; }
+  p.page-sub { color: var(--muted); margin: 0 0 28px; font-size: 14px; }
+
+  .card {
+    background: var(--card); border: 1px solid var(--line); border-radius: var(--radius);
+    padding: 20px;
+  }
+
+  /* --- Match ring: the recurring signature element --- */
+  .match-ring { position: relative; width: 44px; height: 44px; flex-shrink: 0; }
+  .match-ring svg { transform: rotate(-90deg); width: 44px; height: 44px; }
+  .match-ring circle { fill: none; stroke-width: 4; }
+  .match-ring .track { stroke: var(--line); }
+  .match-ring .fill { stroke-linecap: round; transition: stroke-dasharray 0.4s ease; }
+  .match-ring .label {
+    position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+    font-family: 'JetBrains Mono', monospace; font-size: 11px; font-weight: 600;
+  }
+  .tier-high .fill { stroke: var(--amber); }
+  .tier-high .label { color: var(--amber); }
+  .tier-mid .fill { stroke: var(--info); }
+  .tier-mid .label { color: var(--info); }
+  .tier-low .fill { stroke: var(--muted); }
+  .tier-low .label { color: var(--muted); }
+
+  .pill {
+    display: inline-block; padding: 3px 10px; border-radius: 999px; font-size: 11px; font-weight: 700;
+    text-transform: uppercase; letter-spacing: 0.03em;
+  }
+  .pill-applied { background: var(--info-dim); color: var(--info); }
+  .pill-interview { background: var(--amber-dim); color: #8A5A16; }
+  .pill-rejected { background: var(--danger-dim); color: var(--danger); }
+  .pill-offer, .pill-accepted, .pill-joined { background: var(--success-dim); color: var(--success); }
+
+  .btn {
+    display: inline-flex; align-items: center; gap: 6px; padding: 9px 16px; border-radius: 8px;
+    font-weight: 700; font-size: 13px; text-decoration: none; border: none; cursor: pointer;
+    font-family: 'Manrope', sans-serif;
+  }
+  .btn-primary { background: var(--ink); color: #fff; }
+  .btn-primary:hover { background: #1c3157; }
+  .btn-ghost { background: transparent; color: var(--ink); border: 1px solid var(--line); }
+  .btn-ghost:hover { background: var(--paper); }
+  .btn-sm { padding: 6px 12px; font-size: 12px; }
+
+  input, select, textarea {
+    font-family: 'Manrope', sans-serif; font-size: 13px; padding: 9px 11px;
+    border: 1px solid var(--line); border-radius: 8px; background: #FBFAF7; width: 100%;
+  }
+  input:focus, select:focus, textarea:focus { outline: 2px solid var(--amber); outline-offset: 1px; }
+  label.field-label { display:block; font-size: 11px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; margin-bottom: 6px; }
+</style>
+{% block extra_head %}{% endblock %}
+</head>
+<body>
+  <nav class="topnav">
+    <div class="brand"><span class="brand-dot"></span>JOB SEARCH ASSISTANT</div>
+    <div class="navlinks">
+      <a href="{% url 'dashboard' %}" class="{% if request.resolver_match.url_name == 'dashboard' %}active{% endif %}">Dashboard</a>
+      <a href="{% url 'job_search_page' %}" class="{% if request.resolver_match.url_name == 'job_search_page' %}active{% endif %}">Search</a>
+      <a href="{% url 'saved_jobs_page' %}" class="{% if request.resolver_match.url_name == 'saved_jobs_page' %}active{% endif %}">Saved</a>
+      <a href="{% url 'applied_jobs_page' %}" class="{% if request.resolver_match.url_name == 'applied_jobs_page' %}active{% endif %}">Applications</a>
+      <a href="{% url 'connector_health_page' %}" class="{% if request.resolver_match.url_name == 'connector_health_page' %}active{% endif %}">Connectors</a>
+    </div>
+    <div class="navuser">
+      <a href="{% url 'preferences_page' %}" style="text-decoration:none; color:var(--muted); font-weight:600;">Preferences</a>
+      <span>{{ request.user.full_name|default:request.user.email }}</span>
+      <a href="{% url 'web_logout' %}" class="signout">Sign out</a>
+    </div>
+  </nav>
+  <div class="shell">
+    {% block content %}{% endblock %}
+  </div>
+
+  <script>
+    // Signature match-ring renderer. score: 0-100.
+    function renderMatchRing(el, score) {
+      const r = 18, circumference = 2 * Math.PI * r;
+      const pct = Math.max(0, Math.min(100, score));
+      const offset = circumference * (1 - pct / 100);
+      const tier = pct >= 80 ? 'tier-high' : pct >= 60 ? 'tier-mid' : 'tier-low';
+      el.classList.add('match-ring', tier);
+      el.innerHTML = `
+        <svg viewBox="0 0 44 44">
+          <circle class="track" cx="22" cy="22" r="${r}"></circle>
+          <circle class="fill" cx="22" cy="22" r="${r}" stroke-dasharray="${circumference}" stroke-dashoffset="${offset}"></circle>
+        </svg>
+        <div class="label">${Math.round(pct)}</div>`;
+    }
+    function renderAllMatchRings() {
+      document.querySelectorAll('[data-match-score]').forEach(el => {
+        renderMatchRing(el, parseFloat(el.dataset.matchScore));
+      });
+    }
+    document.addEventListener('DOMContentLoaded', renderAllMatchRings);
+
+    // CSRF helper for fetch() calls from session-authenticated dashboard pages.
+    function getCookie(name) {
+      const match = document.cookie.match('(^|;)\\s*' + name + '\\s*=\\s*([^;]+)');
+      return match ? match.pop() : '';
+    }
+    const CSRF_TOKEN = getCookie('csrftoken');
+    function apiFetch(url, options = {}) {
+      options.headers = Object.assign({
+        'Content-Type': 'application/json',
+        'X-CSRFToken': CSRF_TOKEN,
+      }, options.headers || {});
+      options.credentials = 'same-origin';
+      return fetch(url, options);
+    }
+  </script>
+  {% block extra_scripts %}{% endblock %}
+</body>
+</html>

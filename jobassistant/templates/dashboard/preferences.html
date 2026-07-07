@@ -1,0 +1,85 @@
+{% extends "dashboard/base.html" %}
+{% block title %}Preferences — Job Search Assistant{% endblock %}
+{% block content %}
+
+<h1 class="page-title">Job preferences</h1>
+<p class="page-sub">This drives both your matches and your email digest.</p>
+
+<form id="prefForm" class="card" style="max-width:560px;">
+  <label class="field-label">Job titles (comma separated)</label>
+  <input id="p-titles" placeholder="e.g. Office Administrator, Front Office Executive" style="margin-bottom:16px;">
+
+  <label class="field-label">Keywords (comma separated)</label>
+  <input id="p-keywords" placeholder="e.g. bilingual, scheduling" style="margin-bottom:16px;">
+
+  <label class="field-label">Experience (years)</label>
+  <input id="p-experience" type="number" style="margin-bottom:16px;">
+
+  <label class="field-label">Expected minimum salary</label>
+  <input id="p-salary" type="number" style="margin-bottom:16px;">
+
+  <label class="field-label">Excluded companies (comma separated)</label>
+  <input id="p-excluded" style="margin-bottom:16px;">
+
+  <label class="field-label">Email frequency</label>
+  <select id="p-frequency" style="margin-bottom:16px;">
+    <option value="daily">Daily digest</option>
+    <option value="weekly">Weekly digest (Mondays)</option>
+    <option value="instant">Instant — as soon as a match is found</option>
+  </select>
+
+  <label class="field-label">Max jobs per email</label>
+  <input id="p-maxjobs" type="number" style="margin-bottom:16px;">
+
+  <label style="display:flex; align-items:center; gap:8px; margin-bottom:20px; font-size:13px;">
+    <input type="checkbox" id="p-subscribed" style="width:auto;"> Subscribed to email alerts
+  </label>
+
+  <button type="submit" class="btn btn-primary">Save preferences</button>
+  <span id="saveStatus" style="margin-left:10px; color:var(--success); font-size:13px;"></span>
+</form>
+
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+  function loadPrefs() {
+    apiFetch('/api/v1/preferences/').then(r => r.json()).then(p => {
+      document.getElementById('p-titles').value = (p.job_titles || []).join(', ');
+      document.getElementById('p-keywords').value = (p.keywords || []).join(', ');
+      document.getElementById('p-experience').value = p.experience_years || '';
+      document.getElementById('p-salary').value = p.expected_salary_min || '';
+      document.getElementById('p-excluded').value = (p.excluded_companies || []).join(', ');
+      document.getElementById('p-frequency').value = p.email_frequency || 'daily';
+      document.getElementById('p-maxjobs').value = p.max_jobs_per_email || 10;
+      document.getElementById('p-subscribed').checked = !!p.is_subscribed;
+    });
+  }
+
+  function splitList(value) {
+    return value.split(',').map(s => s.trim()).filter(Boolean);
+  }
+
+  document.getElementById('prefForm').addEventListener('submit', function (e) {
+    e.preventDefault();
+    const payload = {
+      job_titles: splitList(document.getElementById('p-titles').value),
+      keywords: splitList(document.getElementById('p-keywords').value),
+      experience_years: document.getElementById('p-experience').value || null,
+      expected_salary_min: document.getElementById('p-salary').value || null,
+      excluded_companies: splitList(document.getElementById('p-excluded').value),
+      email_frequency: document.getElementById('p-frequency').value,
+      max_jobs_per_email: document.getElementById('p-maxjobs').value || 10,
+      is_subscribed: document.getElementById('p-subscribed').checked,
+    };
+    apiFetch('/api/v1/preferences/', { method: 'PUT', body: JSON.stringify(payload) }).then(r => {
+      const status = document.getElementById('saveStatus');
+      status.textContent = r.ok ? 'Saved ✓' : 'Could not save — check required fields.';
+      status.style.color = r.ok ? 'var(--success)' : 'var(--danger)';
+      setTimeout(() => status.textContent = '', 3000);
+    });
+  });
+
+  loadPrefs();
+</script>
+{% endblock %}

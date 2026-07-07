@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sign in — Job Search Assistant</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --ink: #12213B;
+    --paper: #F6F5F1;
+    --amber: #E2963A;
+    --card: #FFFFFF;
+    --line: #E4E1D8;
+    --muted: #6B7280;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center;
+    background: var(--paper); font-family: 'Manrope', sans-serif; color: var(--ink);
+  }
+  .panel {
+    width: 100%; max-width: 380px; background: var(--card); border: 1px solid var(--line);
+    border-radius: 14px; padding: 40px 36px; box-shadow: 0 1px 3px rgba(18,33,59,0.06);
+  }
+  .mark { display:flex; align-items:center; gap:10px; margin-bottom: 28px; }
+  .mark-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--amber); }
+  .mark-text { font-weight: 800; font-size: 15px; letter-spacing: -0.01em; }
+  h1 { font-size: 22px; font-weight: 800; margin: 0 0 6px; letter-spacing: -0.02em; }
+  p.sub { color: var(--muted); font-size: 14px; margin: 0 0 24px; }
+  label { display:block; font-size: 12px; font-weight: 600; color: var(--muted); margin-bottom: 6px; text-transform: uppercase; letter-spacing: 0.04em; }
+  input {
+    width: 100%; padding: 11px 13px; border: 1px solid var(--line); border-radius: 8px;
+    font-family: 'Manrope', sans-serif; font-size: 14px; margin-bottom: 18px; background: #FBFAF7;
+  }
+  input:focus { outline: 2px solid var(--amber); outline-offset: 1px; border-color: var(--amber); }
+  button {
+    width: 100%; padding: 12px; border: none; border-radius: 8px; background: var(--ink); color: #fff;
+    font-family: 'Manrope', sans-serif; font-weight: 700; font-size: 14px; cursor: pointer;
+  }
+  button:hover { background: #1c3157; }
+  .error { background: #FDECEC; color: #B42318; font-size: 13px; padding: 10px 12px; border-radius: 8px; margin-bottom: 18px; }
+</style>
+</head>
+<body>
+  <div class="panel">
+    <div class="mark"><span class="mark-dot"></span><span class="mark-text">JOB SEARCH ASSISTANT</span></div>
+    <h1>Welcome back</h1>
+    <p class="sub">Sign in to see your matches, saved jobs, and applications.</p>
+    {% if error %}<div class="error">{{ error }}</div>{% endif %}
+    <form method="post">
+      {% csrf_token %}
+      <label for="email">Email</label>
+      <input type="email" name="email" id="email" required autofocus>
+      <label for="password">Password</label>
+      <input type="password" name="password" id="password" required>
+      <button type="submit">Sign in</button>
+    </form>
+  </div>
+</body>
+</html>
